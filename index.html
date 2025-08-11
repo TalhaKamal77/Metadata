@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Simple Metadata Finder</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f4f4; margin: 0; padding: 0; }
+        .container { max-width: 400px; margin: 60px auto; background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        h1 { text-align: center; }
+        input[type=file] { margin: 20px 0; }
+        #metadata { background: #eee; padding: 10px; border-radius: 4px; margin-top: 20px; font-size: 15px; }
+        .exif-block { margin-top: 10px; background: #f9f9f9; padding: 8px; border-radius: 4px; }
+    </style>
+    <!-- exif-js for extracting hidden image metadata -->
+    <script src="https://cdn.jsdelivr.net/npm/exif-js"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>Metadata Finder</h1>
+        <input type="file" id="fileInput" />
+        <div id="metadata"></div>
+    </div>
+    <script>
+        // Handle file selection and metadata extraction
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            let output = `<b>Name:</b> ${file.name}<br>`;
+            output += `<b>Type:</b> ${file.type || 'Unknown'}<br>`;
+            output += `<b>Size:</b> ${file.size} bytes<br>`;
+            // If image, get dimensions and EXIF
+            if (file.type.startsWith('image/')) {
+                const img = new Image();
+                img.onload = function() {
+                    output += `<b>Dimensions:</b> ${img.width} x ${img.height}<br>`;
+                    document.getElementById('metadata').innerHTML = output;
+                };
+                img.onerror = function() {
+                    document.getElementById('metadata').innerHTML = output + '<br><b>Could not read image dimensions.</b>';
+                };
+                img.src = URL.createObjectURL(file);
+                // Read EXIF (hidden) metadata
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    EXIF.getData({
+                        src: event.target.result,
+                        arrayBuffer: event.target.result
+                    }, function() {
+                        let exifData = EXIF.getAllTags(this);
+                        if (Object.keys(exifData).length > 0) {
+                            let exifHtml = '<div class="exif-block"><b>EXIF (Hidden) Metadata:</b><br><pre>' + JSON.stringify(exifData, null, 2) + '</pre></div>';
+                            document.getElementById('metadata').innerHTML += exifHtml;
+                        } else {
+                            document.getElementById('metadata').innerHTML += '<div class="exif-block"><b>No EXIF metadata found.</b></div>';
+                        }
+                    });
+                };
+                reader.readAsArrayBuffer(file);
+            } else {
+                document.getElementById('metadata').innerHTML = output;
+            }
+        });
+    </script>
+</body>
+</html>
